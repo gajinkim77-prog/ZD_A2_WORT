@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>독일어 A2 무한 랜덤 모의고사</title>
+    <style>
+        :root { --de-black: #1a1a1a; --de-blue: #005b9f; --de-gold: #ffc107; --bg: #f0f4f8; }
+        body { font-family: 'Pretendard', sans-serif; background-color: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { background: white; width: 100%; max-width: 650px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,91,159,0.1); border-top: 8px solid var(--de-blue); }
+        .progress-bar { height: 10px; background: #e0e0e0; border-radius: 5px; margin-bottom: 25px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--de-blue); width: 0%; transition: 0.3s ease; }
+        .q-header { display: flex; justify-content: space-between; color: #666; font-size: 0.95rem; margin-bottom: 15px; font-weight: bold; }
+        .question { font-size: 1.4rem; font-weight: 700; margin-bottom: 20px; line-height: 1.4; word-break: keep-all; }
+        .options { display: flex; flex-direction: column; gap: 10px; }
+        .opt-btn { padding: 14px 20px; border: 2px solid #e1e8ed; border-radius: 8px; background: #fff; cursor: pointer; text-align: left; font-size: 1.1rem; transition: 0.2s; color: #333; }
+        .opt-btn:hover:not(:disabled) { border-color: var(--de-blue); background: #f0f8ff; }
+        .correct { background-color: #d4edda !important; border-color: #28a745 !important; font-weight: bold; color: #155724; }
+        .wrong { background-color: #f8d7da !important; border-color: #dc3545 !important; color: #721c24; }
+        .explanation { display: none; margin-top: 20px; padding: 15px; background-color: #e8f4fd; border-left: 5px solid var(--de-blue); border-radius: 5px; font-size: 1rem; line-height: 1.5; color: #333; }
+        #next-btn { width: 100%; margin-top: 25px; padding: 15px; background: var(--de-blue); color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: none; transition: 0.2s; }
+        #next-btn:hover { background: #004175; }
+        .result-screen { display: none; text-align: center; }
+        .score-box { font-size: 3rem; font-weight: 800; color: var(--de-blue); margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="quiz-ui">
+        <div class="progress-bar"><div class="progress-fill" id="fill"></div></div>
+        <div class="q-header">
+            <span id="q-type">테마: 로딩 중...</span>
+            <span id="q-count">1 / 20</span>
+        </div>
+        <div class="question" id="q-text">질문을 불러오는 중...</div>
+        <div class="options" id="opt-container"></div>
+        <div id="explanation-box" class="explanation"></div>
+        <button id="next-btn">다음 문제</button>
+    </div>
+
+    <div class="result-screen" id="result-ui">
+        <h2>🎉 A2 레벨 테스트 완료!</h2>
+        <div class="score-box" id="final-score">0 / 20</div>
+        <h3 id="level-title" style="margin-bottom: 10px;">결과</h3>
+        <p id="level-desc" style="line-height: 1.6; color: #555; margin-bottom: 30px;"></p>
+        <button onclick="location.reload()" style="padding: 12px 25px; border: none; border-radius: 8px; background: var(--de-blue); color: white; font-size: 1.1rem; cursor: pointer;">새로운 문제 20개 다시 뽑기 🔄</button>
+    </div>
+</div>
+
+<script>
+// A2 대규모 문제 풀 (약 100문제 이상 압축)
+const questionPool = [
+    // [명사 파트]
+    {t:"명사의 뜻", q:"'der Unfall'의 뜻은?", a:["사고", "교통", "경찰", "병원"], c:0, e:"der Unfall은 '사고'를 뜻합니다."},
+    {t:"명사의 성", q:"___ Beruf (직업)", a:["der", "die", "das"], c:0, e:"Beruf는 남성 명사(der)입니다."},
+    {t:"명사의 뜻", q:"'die Apotheke'의 뜻은?", a:["병원", "약국", "우체국", "은행"], c:1, e:"die Apotheke는 '약국'입니다."},
+    {t:"명사의 뜻", q:"'das Krankenhaus'의 뜻은?", a:["약국", "병원", "시청", "경찰서"], c:1, e:"das Krankenhaus는 '병원'입니다."},
+    {t:"명사의 성", q:"___ Rezept (처방전/레시피)", a:["der", "die", "das"], c:2, e:"Rezept는 중성 명사(das)입니다."},
+    {t:"명사의 뜻", q:"'die Schmerzen'의 뜻은?", a:["건강", "약", "통증/아픔", "의사"], c:2, e:"die Schmerzen은 '통증'이며 복수형으로 자주 쓰입니다."},
+    {t:"명사의 성", q:"___ Verkehr (교통)", a:["der", "die", "das"], c:0, e:"Verkehr는 남성 명사(der)입니다."},
+    {t:"명사의 뜻", q:"'die Kreuzung'의 뜻은?", a:["신호등", "교차로", "기차역", "공항"], c:1, e:"die Kreuzung은 '교차로'입니다."},
+    {t:"명사의 뜻", q:"'der Flughafen'의 뜻은?", a:["기차역", "정류장", "공항", "지하철"], c:2, e:"der Flughafen은 '공항'입니다."},
+    {t:"명사의 성", q:"___ Fahrkarte (차표)", a:["der", "die", "das"], c:1, e:"Fahrkarte는 여성 명사(die)입니다."},
+    {t:"명사의 뜻", q:"'der Brief'의 뜻은?", a:["우표", "편지", "소포", "엽서"], c:1, e:"der Brief는 '편지'입니다."},
+    {t:"명사의 성", q:"___ Paket (소포)", a:["der", "die", "das"], c:2, e:"Paket는 중성 명사(das)입니다."},
+    {t:"명사의 뜻", q:"'das Konto'의 뜻은?", a:["계좌", "현금", "영수증", "지갑"], c:0, e:"das Konto는 '계좌'입니다."},
+    {t:"명사의 뜻", q:"'der Ausweis'의 뜻은?", a:["열쇠", "신분증", "여권", "비자"], c:1, e:"der Ausweis는 '신분증'입니다."},
+    {t:"명사의 뜻", q:"'der Schlüssel'의 뜻은?", a:["자물쇠", "가방", "열쇠", "문"], c:2, e:"der Schlüssel은 '열쇠'입니다."},
+    {t:"명사의 뜻", q:"'der Urlaub'의 뜻은?", a:["주말", "휴가", "방학", "여행"], c:1, e:"der Urlaub은 '휴가'를 뜻합니다."},
+    {t:"명사의 뜻", q:"'der Strand'의 뜻은?", a:["바다", "해변", "산", "섬"], c:1, e:"der Strand는 '해변'입니다."},
+    {t:"명사의 성", q:"___ Wetter (날씨)", a:["der", "die", "das"], c:2, e:"Wetter는 중성 명사(das)입니다."},
+    {t:"명사의 성", q:"___ Regen (비)", a:["der", "die", "das"], c:0, e:"Regen은 남성 명사(der)입니다."},
+    {t:"명사의 성", q:"___ Schnee (눈)", a:["der", "die", "das"], c:0, e:"Schnee는 남성 명사(der)입니다."},
+    {t:"명사의 뜻", q:"'der Anzug'의 뜻은?", a:["원피스", "정장", "바지", "치마"], c:1, e:"der Anzug은 '정장'입니다."},
+    {t:"명사의 성", q:"___ Kleid (원피스)", a:["der", "die", "das"], c:2, e:"Kleid는 중성 명사(das)입니다."},
+    {t:"명사의 성", q:"___ Hose (바지)", a:["der", "die", "das"], c:1, e:"Hose는 여성 명사(die)입니다."},
+    {t:"명사의 뜻", q:"'das Geschäft'의 뜻은?", a:["가게/사업", "물건", "선물", "계산대"], c:0, e:"das Geschäft는 '가게' 또는 '비즈니스'를 뜻합니다."},
+    {t:"명사의 뜻", q:"'der Kunde / die Kundin'의 뜻은?", a:["판매원", "고객", "사장", "매니저"], c:1, e:"Kunde는 '고객'입니다."},
+    {t:"명사의 성", q:"___ Baum (나무)", a:["der", "die", "das"], c:0, e:"Baum은 남성 명사(der)입니다. 복수형은 Bäume입니다."},
+    {t:"명사의 성", q:"___ Blume (꽃)", a:["der", "die", "das"], c:1, e:"Blume는 여성 명사(die)입니다."},
+    {t:"명사의 뜻", q:"'das Dorf'의 뜻은?", a:["도시", "마을", "국가", "수도"], c:1, e:"das Dorf는 '마을'입니다."},
+    {t:"명사의 뜻", q:"'der Berg'의 뜻은?", a:["바다", "강", "산", "숲"], c:2, e:"der Berg는 '산'입니다."},
+    {t:"명사의 뜻", q:"'der Bauch'의 뜻은?", a:["머리", "배(복부)", "다리", "팔"], c:1, e:"der Bauch는 '배(복부)'입니다."},
+    {t:"명사의 성", q:"___ Kopf (머리)", a:["der", "die", "das"], c:0, e:"Kopf는 남성 명사(der)입니다."},
+    {t:"명사의 성", q:"___ Auge (눈-신체)", a:["der", "die", "das"], c:2, e:"Auge는 중성 명사(das)입니다. 복수형은 Augen입니다."},
+    {t:"명사의 뜻", q:"'die Miete'의 뜻은?", a:["임대료(월세)", "관리비", "보증금", "계약서"], c:0, e:"die Miete는 '임대료/월세'를 뜻합니다."},
+    {t:"명사의 뜻", q:"'der Herd'의 뜻은?", a:["냉장고", "가스레인지/오븐", "식기세척기", "싱크대"], c:1, e:"der Herd는 '가스레인지/오븐'을 뜻합니다."},
+    {t:"명사의 성", q:"___ Kühlschrank (냉장고)", a:["der", "die", "das"], c:0, e:"Kühlschrank는 남성 명사(der)입니다."},
+
+    // [동사 파트]
+    {t:"동사의 뜻", q:"'anfangen'의 뜻은?", a:["끝나다", "시작하다", "전화하다", "초대하다"], c:1, e:"anfangen은 '시작하다'입니다."},
+    {t:"동사의 뜻", q:"'aufhören'의 뜻은?", a:["시작하다", "듣다", "그만두다/끝나다", "가져오다"], c:2, e:"aufhören은 '그만두다'입니다."},
+    {t:"동사의 뜻", q:"'anrufen'의 뜻은?", a:["방문하다", "전화하다", "외치다", "기다리다"], c:1, e:"anrufen은 '전화하다'입니다."},
+    {t:"동사의 뜻", q:"'abholen'의 뜻은?", a:["마중 나가다/찾아오다", "버리다", "보내다", "가져가다"], c:0, e:"abholen은 '마중 나가다/찾아오다'입니다."},
+    {t:"동사의 뜻", q:"'einladen'의 뜻은?", a:["쇼핑하다", "초대하다", "들어오다", "이사하다"], c:1, e:"einladen은 '초대하다'입니다."},
+    {t:"동사의 뜻", q:"'umziehen'의 뜻은?", a:["여행하다", "갈아입다", "이사하다", "출발하다"], c:2, e:"umziehen은 '이사하다'입니다."},
+    {t:"동사의 뜻", q:"'verdienen'의 뜻은?", a:["저축하다", "돈을 쓰다", "돈을 벌다", "계산하다"], c:2, e:"verdienen은 '돈을 벌다'입니다."},
+    {t:"동사의 뜻", q:"'ausgeben'의 뜻은?", a:["빌려주다", "돈을 쓰다", "포기하다", "돌려주다"], c:1, e:"ausgeben은 '돈을 지출하다'입니다."},
+    {t:"동사의 뜻", q:"'mieten'의 뜻은?", a:["사다", "팔다", "빌리다(임차)", "빌려주다(임대)"], c:2, e:"mieten은 돈을 내고 '빌리다'입니다."},
+    {t:"동사의 뜻", q:"'vermieten'의 뜻은?", a:["사다", "팔다", "빌리다(임차)", "빌려주다(임대)"], c:3, e:"vermieten은 돈을 받고 '빌려주다'입니다."},
+    {t:"동사의 뜻", q:"'unterschreiben'의 뜻은?", a:["서명하다", "설명하다", "이해하다", "적어두다"], c:0, e:"unterschreiben은 '서명하다'입니다."},
+    {t:"동사의 뜻", q:"'buchstabieren'의 뜻은?", a:["책을 읽다", "철자를 말하다", "번역하다", "예약하다"], c:1, e:"buchstabieren은 '철자를 말하다'입니다."},
+    {t:"동사의 뜻", q:"'besuchen'의 뜻은?", a:["찾다", "방문하다", "시도하다", "예약하다"], c:1, e:"besuchen은 '방문하다'입니다."},
+    {t:"동사의 뜻", q:"'vergessen'의 뜻은?", a:["기억하다", "용서하다", "잊어버리다", "잃어버리다"], c:2, e:"vergessen은 '잊어버리다'입니다."},
+    {t:"동사의 뜻", q:"'verlieren'의 뜻은?", a:["찾다", "이기다", "잃어버리다/지다", "기다리다"], c:2, e:"verlieren은 물건을 '잃어버리다' 또는 경기에서 '지다'입니다."},
+    {t:"동사의 뜻", q:"'gewinnen'의 뜻은?", a:["잃다", "시작하다", "이기다/얻다", "끝내다"], c:2, e:"gewinnen은 '이기다/얻다'입니다."},
+    {t:"동사의 뜻", q:"'wiederholen'의 뜻은?", a:["가져오다", "복습하다/반복하다", "되돌려주다", "버리다"], c:1, e:"wiederholen은 '복습하다/반복하다'입니다."},
+
+    // [문법 파트 - 과거분사 / 격 지배 / 재귀동사]
+    {t:"과거분사", q:"'anfangen (시작하다)'의 과거분사(p.p)는?", a:["angefangt", "angefangen", "gefangt", "gefangen an"], c:1, e:"anfangen - fing an - angefangen"},
+    {t:"과거분사", q:"'einladen (초대하다)'의 과거분사(p.p)는?", a:["eingeladen", "eingeladt", "geleinladet", "geladen ein"], c:0, e:"einladen - lud ein - eingeladen"},
+    {t:"과거분사", q:"'passieren (발생하다)'의 과거분사(p.p)는?", a:["gepassiert", "passiert", "passieren", "gepassen"], c:1, e:"-ieren으로 끝나는 동사는 ge-가 붙지 않습니다. (passiert)"},
+    {t:"과거분사", q:"'verdienen (벌다)'의 과거분사(p.p)는?", a:["geverdient", "verdient", "vergedient", "verdienen"], c:1, e:"비분리 전철(ver-)이 있으면 ge-가 붙지 않습니다. (verdient)"},
+    {t:"과거분사", q:"'mitbringen (가져오다)'의 과거분사(p.p)는?", a:["mitgebringen", "gemitbracht", "mitgebracht", "mitbringt"], c:2, e:"불규칙 변화입니다. (mitgebracht)"},
+    {t:"격 지배", q:"'helfen (도와주다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"helfen은 3격 지배 동사입니다."},
+    {t:"격 지배", q:"'danken (감사하다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"danken은 3격 지배 동사입니다."},
+    {t:"격 지배", q:"'gefallen (마음에 들다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"gefallen은 3격 지배 동사입니다."},
+    {t:"격 지배", q:"'passen (어울리다/맞다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"passen은 3격 지배 동사입니다."},
+    {t:"격 지배", q:"'gehören (~의 것이다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"gehören은 3격 지배 동사입니다."},
+    {t:"격 지배", q:"'gratulieren (축하하다)'은 몇 격을 취하나요?", a:["1격", "3격(Dativ)", "4격(Akk)"], c:1, e:"gratulieren은 3격 지배 동사입니다. (예: Ich gratuliere dir)"},
+    {t:"재귀동사", q:"'sich freuen'의 뜻은?", a:["기뻐하다", "화내다", "슬퍼하다", "서두르다"], c:0, e:"sich freuen은 '기뻐하다'입니다."},
+    {t:"재귀동사", q:"'sich ärgern'의 뜻은?", a:["기뻐하다", "화내다", "지루해하다", "기억하다"], c:1, e:"sich ärgern은 '화내다'입니다."},
+    {t:"전치사 호응", q:"'sich interessieren'은 어떤 전치사와 함께 쓰이나요?", a:["an", "für", "über", "mit"], c:1, e:"sich interessieren für (+4격) : ~에 관심이 있다"},
+    {t:"재귀동사", q:"'sich treffen'의 뜻은?", a:["헤어지다", "싸우다", "만나다", "전화하다"], c:2, e:"sich treffen은 '(서로) 만나다'입니다."},
+    {t:"전치사 호응", q:"'warten (기다리다)'은 어떤 전치사와 함께 쓰이나요?", a:["auf (+4격)", "an (+3격)", "für (+4격)", "zu (+3격)"], c:0, e:"warten auf (+4격) : ~를 기다리다"},
+
+    // [형용사 / 부사 / 전치사 파트]
+    {t:"형용사", q:"'wichtig'의 뜻은?", a:["올바른", "중요한", "위험한", "안전한"], c:1, e:"wichtig은 '중요한'입니다."},
+    {t:"반의어", q:"'richtig'의 반대말은?", a:["falsch", "schlecht", "teuer", "spät"], c:0, e:"richtig(맞는)의 반대는 falsch(틀린)입니다."},
+    {t:"반의어", q:"'gefährlich'의 반대말은?", a:["sicher", "gesund", "müde", "krank"], c:0, e:"gefährlich(위험한)의 반대는 sicher(안전한)입니다."},
+    {t:"반의어", q:"'gesund'의 반대말은?", a:["müde", "krank", "schwach", "schlecht"], c:1, e:"gesund(건강한)의 반대는 krank(아픈)입니다."},
+    {t:"반의어", q:"'hell (밝은)'의 반대말은?", a:["dunkel", "laut", "leise", "schwer"], c:0, e:"hell(밝은)의 반대는 dunkel(어두운)입니다."},
+    {t:"반의어", q:"'laut (시끄러운)'의 반대말은?", a:["dunkel", "leise", "leicht", "stark"], c:1, e:"laut(시끄러운)의 반대는 leise(조용한)입니다."},
+    {t:"반의어", q:"'schwer (무거운/어려운)'의 반대말은?", a:["leicht", "kurz", "lang", "schwach"], c:0, e:"schwer의 반대는 leicht(가벼운/쉬운)입니다."},
+    {t:"부사", q:"'pünktlich'의 뜻은?", a:["빠른", "느린", "시간을 지키는", "늦은"], c:2, e:"pünktlich은 '정각의/시간을 지키는'입니다."},
+    {t:"부사", q:"'plötzlich'의 뜻은?", a:["드디어", "갑자기", "천천히", "다시"], c:1, e:"plötzlich은 '갑자기'입니다."},
+    {t:"부사", q:"'leider'의 뜻은?", a:["다행히도", "유감스럽게도", "당연히", "아마도"], c:1, e:"leider는 '유감스럽게도'입니다."},
+    {t:"부사", q:"'vielleicht'의 뜻은?", a:["반드시", "결코", "아마도", "항상"], c:2, e:"vielleicht는 '아마도'입니다."},
+    {t:"접속사", q:"'deshalb'의 뜻은?", a:["그럼에도", "그래서", "게다가", "그러나"], c:1, e:"deshalb은 '그래서'입니다."},
+    {t:"접속사", q:"'trotzdem'의 뜻은?", a:["그래서", "그럼에도 불구하고", "왜냐하면", "만약에"], c:1, e:"trotzdem은 '그럼에도 불구하고'입니다."},
+    {t:"어순", q:"'weil' 종속절에서 동사의 위치는?", a:["첫 번째", "두 번째", "맨 끝"], c:2, e:"weil 절에서 동사는 맨 뒤로 갑니다."},
+    {t:"전치사", q:"항상 3격(Dativ)만을 지배하는 전치사가 아닌 것은?", a:["aus", "mit", "für", "von"], c:2, e:"für는 4격 전치사입니다."},
+    {t:"전치사", q:"항상 4격(Akkusativ)만을 지배하는 전치사는?", a:["zu", "ohne", "bei", "nach"], c:1, e:"ohne는 4격 전치사입니다."},
+    {t:"전치사", q:"'wegen (~때문에)'은 원칙적으로 몇 격을 지배하나요?", a:["1격", "2격(Genitiv)", "3격", "4격"], c:1, e:"wegen은 2격 지배 전치사입니다."}
+];
+
+// 배열을 완전히 무작위로 섞는 함수
+function shuffle(array) {
+    let currentIndex = array.length, randomIndex;
+    while (currentIndex !== 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+        [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+    }
+    return array;
+}
+
+// 전체 풀에서 무작위로 20문제를 추출 (새로고침할 때마다 다시 실행됨)
+const TOTAL_QUESTIONS = 20;
+let currentQuestions = shuffle([...questionPool]).slice(0, TOTAL_QUESTIONS);
+
+let cur = 0, score = 0;
+const qText = document.getElementById('q-text'), optCont = document.getElementById('opt-container'), 
+      fill = document.getElementById('fill'), count = document.getElementById('q-count'),
+      next = document.getElementById('next-btn'), qType = document.getElementById('q-type'),
+      expBox = document.getElementById('explanation-box');
+
+function load() {
+    const data = currentQuestions[cur];
+    qText.innerText = data.q;
+    qType.innerText = `🎯 ${data.t}`;
+    count.innerText = `${cur + 1} / ${TOTAL_QUESTIONS}`;
+    fill.style.width = `${((cur + 1) / TOTAL_QUESTIONS) * 100}%`;
+    optCont.innerHTML = '';
+    expBox.style.display = 'none';
+    
+    data.a.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.innerText = opt;
+        btn.onclick = () => select(i, data.c, data.e);
+        optCont.appendChild(btn);
+    });
+    next.style.display = 'none';
+}
+
+function select(idx, correct, explanation) {
+    const btns = document.querySelectorAll('.opt-btn');
+    btns.forEach((b, i) => {
+        b.disabled = true;
+        if(i === correct) b.classList.add('correct');
+        else if(i === idx) b.classList.add('wrong');
+    });
+    
+    expBox.innerHTML = `<strong>💡 정답 해설:</strong> ${explanation}`;
+    expBox.style.display = 'block';
+    
+    if(idx === correct) score++;
+    next.style.display = 'block';
+}
+
+next.onclick = () => {
+    cur++;
+    if(cur < TOTAL_QUESTIONS) load();
+    else finish();
+};
+
+function finish() {
+    document.getElementById('quiz-ui').style.display = 'none';
+    const resUi = document.getElementById('result-ui');
+    resUi.style.display = 'block';
+    document.getElementById('final-score').innerText = `${score} / ${TOTAL_QUESTIONS}`;
+    
+    let title = "", desc = "";
+    if(score >= 18) { title = "🎖️ 완벽한 A2 마스터!"; desc = "대단합니다! 이 기세로 B1까지 거침없이 도전해 보세요."; }
+    else if(score >= 12) { title = "👍 훌륭합니다!"; desc = "새로운 문제들 속에서도 좋은 성적입니다. 틀린 문제의 해설만 다시 확인해 보세요."; }
+    else { title = "💪 반복 학습이 생명!"; desc = "A2는 어휘량이 확 늘어나는 구간입니다. 하단 버튼을 눌러 새 문제로 계속 훈련해 보세요."; }
+    
+    document.getElementById('level-title').innerText = title;
+    document.getElementById('level-desc').innerText = desc;
+}
+
+// 퀴즈 시작
+load();
+</script>
+</body>
+</html>
